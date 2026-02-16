@@ -1,8 +1,9 @@
 import hashlib
 import json
 from datetime import datetime
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
+import os
 
 app = Flask(__name__)
 CORS(app)
@@ -135,14 +136,12 @@ class Blockchain:
 # ================================================
 blockchain = Blockchain()
 
-# Pre-register products (simulating manufacturer registration)
 print("\n" + "="*60)
 print("  SMART SHELF BLOCKCHAIN - Initializing...")
 print("="*60)
 
 blockchain.register_product("PROD001", "Gucci Handbag", "Gucci SpA")
 blockchain.register_product("PROD002", "Rolex Submariner Watch", "Rolex SA")
-# PROD003 intentionally NOT registered (to simulate counterfeit)
 
 print("\nRegistered Products:")
 for pid, pdata in blockchain.products.items():
@@ -150,7 +149,6 @@ for pid, pdata in blockchain.products.items():
 
 print("\n" + "="*60)
 print("  Blockchain Server Starting...")
-print("  Access at: http://localhost:5000")
 print("="*60 + "\n")
 
 # ================================================
@@ -179,29 +177,17 @@ def home():
                 box-shadow: 0 10px 40px rgba(0,0,0,0.2);
             }
             h1 { color: #333; }
-            h3 { color: #667eea; margin-top: 30px; }
-            .endpoint {
-                background: #f5f5f5;
-                padding: 15px;
-                margin: 10px 0;
-                border-radius: 5px;
-                border-left: 4px solid #667eea;
-            }
-            .method {
+            a { color: #667eea; text-decoration: none; font-weight: bold; }
+            .button {
                 display: inline-block;
-                padding: 3px 8px;
-                border-radius: 3px;
-                font-weight: bold;
-                margin-right: 10px;
+                background: #667eea;
+                color: white !important;
+                padding: 15px 30px;
+                border-radius: 5px;
+                margin: 10px 5px;
+                text-decoration: none;
             }
-            .get { background: #28a745; color: white; }
-            .post { background: #007bff; color: white; }
-            code {
-                background: #e9ecef;
-                padding: 2px 6px;
-                border-radius: 3px;
-                font-family: monospace;
-            }
+            .button:hover { background: #5568d3; }
         </style>
     </head>
     <body>
@@ -209,45 +195,13 @@ def home():
             <h1>🔗 Smart Shelf Blockchain API</h1>
             <p>Distributed Ledger Technology for Anti-Counterfeit System</p>
             
-            <h3>Available Endpoints:</h3>
-            
-            <div class="endpoint">
-                <span class="method get">GET</span>
-                <code>/blockchain</code><br>
-                View entire blockchain and registered products
-            </div>
-            
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <code>/verify</code><br>
-                Verify product authenticity<br>
-                Body: <code>{"product_id": "PROD001"}</code>
-            </div>
-            
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <code>/register</code><br>
-                Register new product<br>
-                Body: <code>{"product_id": "...", "name": "...", "manufacturer": "..."}</code>
-            </div>
-            
-            <div class="endpoint">
-                <span class="method post">POST</span>
-                <code>/log</code><br>
-                Log product event<br>
-                Body: <code>{"product_id": "...", "event_type": "...", "location": "..."}</code>
-            </div>
-            
-            <h3>Quick Links:</h3>
-            <ul>
-                <li><a href="/blockchain">View Blockchain</a></li>
-                <li><a href="/stats">System Statistics</a></li>
-            </ul>
+            <h3>Quick Access:</h3>
+            <a href="/consumer" class="button">📱 Consumer App</a>
+            <a href="/blockchain" class="button">⛓️ View Blockchain</a>
             
             <h3>System Status:</h3>
             <p>✅ Blockchain: Active<br>
-            ✅ Consensus: PBFT<br>
-            ✅ Network: Operational<br>
+            ✅ CORS: Enabled<br>
             📊 Total Blocks: """ + str(len(blockchain.chain)) + """<br>
             📦 Registered Products: """ + str(len(blockchain.products)) + """</p>
         </div>
@@ -255,8 +209,45 @@ def home():
     </html>
     """
 
+@app.route('/consumer')
+def serve_consumer_app():
+    """Serve the consumer verification app"""
+    try:
+        # Try to read the HTML file
+        with open('consumer_app.html', 'r', encoding='utf-8') as f:
+            html_content = f.read()
+        
+        # Replace localhost API URL with current origin
+        html_content = html_content.replace(
+            "const API_URL = 'http://localhost:5000'",
+            "const API_URL = window.location.origin"
+        )
+        
+        # Also check for this pattern
+        html_content = html_content.replace(
+            "fetch('http://localhost:5000/verify'",
+            "fetch(window.location.origin + '/verify'"
+        )
+        
+        return html_content
+        
+    except FileNotFoundError:
+        return """
+        <html>
+        <head><title>Error</title></head>
+        <body style="font-family: Arial; padding: 50px; text-align: center;">
+            <h1>❌ Error</h1>
+            <p><strong>consumer_app.html not found</strong></p>
+            <p>Make sure the file is uploaded to GitHub in the same directory as blockchain_server.py</p>
+            <hr>
+            <p><a href="/">← Back to Home</a></p>
+        </body>
+        </html>
+        """, 404
+
 @app.route('/blockchain', methods=['GET'])
 def get_blockchain():
+    """Return complete blockchain data"""
     chain_data = []
     for block in blockchain.chain:
         chain_data.append({
@@ -273,8 +264,13 @@ def get_blockchain():
         "registered_products": blockchain.products
     })
 
-@app.route('/verify', methods=['POST'])
+@app.route('/verify', methods=['POST', 'OPTIONS'])
 def verify_product():
+    """Verify product authenticity"""
+    # Handle preflight request
+    if request.method == 'OPTIONS':
+        return '', 200
+    
     data = request.get_json()
     
     if not data or 'product_id' not in data:
@@ -286,19 +282,19 @@ def verify_product():
     product_id = data['product_id']
     result = blockchain.verify_product(product_id)
     
-    print(f"\n[VERIFICATION REQUEST] Product ID: {product_id}")
-    print(f"[RESULT] {'AUTHENTIC' if result['is_authentic'] else 'COUNTERFEIT'}")
+    print(f"\n[VERIFICATION] {product_id} -> {'AUTHENTIC' if result.get('is_authentic') else 'COUNTERFEIT'}")
     
     return jsonify(result)
 
 @app.route('/register', methods=['POST'])
 def register_product():
+    """Register new product"""
     data = request.get_json()
     
     if not data or 'product_id' not in data or 'name' not in data or 'manufacturer' not in data:
         return jsonify({
             "success": False,
-            "message": "Missing required fields: product_id, name, manufacturer"
+            "message": "Missing required fields"
         }), 400
     
     result = blockchain.register_product(
@@ -307,18 +303,17 @@ def register_product():
         data['manufacturer']
     )
     
-    print(f"\n[REGISTRATION] {data['product_id']} - {data['name']}")
-    
     return jsonify(result)
 
 @app.route('/log', methods=['POST'])
 def log_event():
+    """Log product event"""
     data = request.get_json()
     
     if not data or 'product_id' not in data or 'event_type' not in data or 'location' not in data:
         return jsonify({
             "success": False,
-            "message": "Missing required fields: product_id, event_type, location"
+            "message": "Missing required fields"
         }), 400
     
     result = blockchain.log_event(
@@ -327,12 +322,11 @@ def log_event():
         data['location']
     )
     
-    print(f"\n[EVENT LOG] {data['product_id']} - {data['event_type']} @ {data['location']}")
-    
     return jsonify(result)
 
-@app.route('/stats', methods=['GET'])
+@app.route('/stats')
 def get_stats():
+    """Get system statistics"""
     return jsonify({
         "total_blocks": len(blockchain.chain),
         "total_products": len(blockchain.products),
@@ -346,10 +340,6 @@ def get_stats():
 # ================================================
 # RUN SERVER
 # ================================================
-# if __name__ == '__main__':
-#     app.run(debug=True, port=5000, host='0.0.0.0')
-
 if __name__ == '__main__':
-    import os
     port = int(os.environ.get('PORT', 5000))
     app.run(debug=False, port=port, host='0.0.0.0')
