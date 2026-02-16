@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Authenticity Checker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .icon {
+            text-align: center;
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 16px;
+            font-size: 18px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .quick-btns {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .quick-btn {
+            flex: 1;
+            padding: 10px;
+            font-size: 14px;
+            background: white;
+            border: 2px solid #667eea;
+            color: #667eea;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .quick-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        #loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #result {
+            margin-top: 25px;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        .authentic {
+            background: #d4edda;
+            border: 3px solid #28a745;
+        }
+
+        .counterfeit {
+            background: #f8d7da;
+            border: 3px solid #dc3545;
+        }
+
+        .result-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .authentic .result-title {
+            color: #155724;
+        }
+
+        .counterfeit .result-title {
+            color: #721c24;
+        }
+
+        .info-row {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #555;
+        }
+
+        .info-value {
+            color: #333;
+            margin-top: 5px;
+        }
+
+        .badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 13px;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="icon">🔍</div>
+        <h1>Verify Product Authenticity</h1>
+        <p class="subtitle">Powered by Blockchain Technology</p>
+        
+        <input 
+            type="text" 
+            id="productId" 
+            placeholder="Enter Product ID (e.g., PROD001)"
+        >
+
+        <button onclick="verify()" id="verifyBtn">
+            Verify on Blockchain
+        </button>
+
+        <div class="quick-btns">
+            <button class="quick-btn" onclick="test('PROD001')">PROD001</button>
+            <button class="quick-btn" onclick="test('PROD002')">PROD002</button>
+            <button class="quick-btn" onclick="test('PROD003')">PROD003</button>
+        </div>
+
+        <div id="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Querying blockchain...</p>
+        </div>
+        
+        <div id="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        function test(id) {
+            document.getElementById('productId').value = id;
+            verify();
+        }
+
+        async function verify() {
+            const productId = document.getElementById('productId').value.trim();
+            const resultDiv = document.getElementById('result');
+            const loadingDiv = document.getElementById('loading');
+            const btn = document.getElementById('verifyBtn');
+            
+            if (!productId) {
+                alert('Please enter a Product ID');
+                return;
+            }
+            
+            // Reset
+            resultDiv.style.display = 'none';
+            resultDiv.className = '';
+            loadingDiv.style.display = 'block';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch('http://localhost:5000/verify', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ product_id: productId })
+                });
+                
+                const data = await response.json();
+                
+                loadingDiv.style.display = 'none';
+                btn.disabled = false;
+                
+                // SHOW RESULT
+                showResult(data, productId);
+                
+            } catch (error) {
+                loadingDiv.style.display = 'none';
+                btn.disabled = false;
+                showError(error);
+            }
+        }
+
+        function showResult(data, productId) {
+            const resultDiv = document.getElementById('result');
+            
+            if (data.is_authentic) {
+                const p = data.product;
+                resultDiv.className = 'authentic';
+                resultDiv.innerHTML = `
+                    <div class="result-title">✅ AUTHENTIC PRODUCT</div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">Product ID:</div>
+                        <div class="info-value">${p.product_id}</div>
+                    </div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">Product Name:</div>
+                        <div class="info-value">${p.name}</div>
+                    </div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">Manufacturer:</div>
+                        <div class="info-value">${p.manufacturer}</div>
+                    </div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">Status:</div>
+                        <div class="info-value" style="color: #28a745; font-weight: bold;">
+                            ✓ Verified on Blockchain
+                        </div>
+                    </div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">Block Number:</div>
+                        <div class="info-value">#${data.block_number}</div>
+                    </div>
+                    
+                    <div class="badge">🔗 Blockchain Verified</div>
+                `;
+            } else {
+                resultDiv.className = 'counterfeit';
+                resultDiv.innerHTML = `
+                    <div class="result-title">⚠️ COUNTERFEIT WARNING</div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">Product ID:</div>
+                        <div class="info-value">${productId}</div>
+                    </div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">Status:</div>
+                        <div class="info-value" style="color: #dc3545; font-weight: bold;">
+                            ✗ NOT VERIFIED
+                        </div>
+                    </div>
+                    
+                    <div class="info-row">
+                        <div class="info-label">Risk Level:</div>
+                        <div class="info-value" style="color: #dc3545; font-weight: bold;">
+                            HIGH
+                        </div>
+                    </div>
+                    
+                    <p style="margin-top: 15px; line-height: 1.6;">
+                        ⚠️ This product is NOT registered in the blockchain. 
+                        It may be counterfeit. Please report to store management.
+                    </p>
+                    
+                    <div class="badge" style="background: #dc3545;">
+                        ⚠️ Not Found
+                    </div>
+                `;
+            }
+            
+            // FORCE DISPLAY
+            resultDiv.style.display = 'block';
+        }
+
+        function showError(error) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = '';
+            resultDiv.style.background = '#fff3cd';
+            resultDiv.style.border = '3px solid #ffc107';
+            resultDiv.innerHTML = `
+                <div class="result-title" style="color: #856404;">
+                    ❌ CONNECTION ERROR
+                </div>
+                <p style="margin-top: 15px;">
+                    Unable to connect to blockchain server.<br><br>
+                    Error: ${error.message}
+                </p>
+            `;
+            resultDiv.style.display = 'block';
+        }
+
+        document.getElementById('productId').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') verify();
+        });
+
+        window.onload = function() {
+            document.getElementById('productId').focus();
+        };
+    </script>
+</body>
+</html>
